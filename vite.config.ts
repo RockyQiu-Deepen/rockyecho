@@ -76,6 +76,13 @@ export default defineConfig({
     },
     // 配置代理
     proxy: {
+      // 本地 Django 后端的独立代理
+      '/sys-api': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/sys-api/, '/api'),
+      },
+      // 原有网易云接口代理
       '/api': {
         target: 'http://117.72.189.56:3001/',
         changeOrigin: true,

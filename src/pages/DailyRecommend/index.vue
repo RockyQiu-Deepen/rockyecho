@@ -41,10 +41,25 @@ const dailyPlaylist = ref()
 // 获取每日推荐数据
 async function getDailyData() {
   isLoading.value = true
-  const songs = await dailyStarSongsApi()
-  dailySongs.value = songs.data.dailySongs
-  const playlist: any = await dailyStarPlaylistApi()
-  dailyPlaylist.value = playlist.recommend
+  const t = localStorage.getItem('token')
+  const c = localStorage.getItem('cookie')
+  
+  if (t && !c) {
+    // 本地用户，没有网易云cookie，绕过网易云每日推荐接口调用避免404
+    dailySongs.value = []
+    dailyPlaylist.value = []
+    isLoading.value = false
+    return
+  }
+
+  try {
+    const songs = await dailyStarSongsApi()
+    dailySongs.value = songs.data.dailySongs
+    const playlist: any = await dailyStarPlaylistApi()
+    dailyPlaylist.value = playlist.recommend
+  } catch (err) {
+    console.warn("Netease Daily data failed. Please Login", err);
+  }
   isLoading.value = false
 }
 

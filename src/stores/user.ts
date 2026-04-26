@@ -14,13 +14,30 @@ export const useUserStore = defineStore('user', () => {
 
   // 获取用户数据
   const getUserData = async () => {
-    // 获取用户信息
-    const info: any = await userDetailsApi(uid.value)
-    userInfo.value = info.profile
-    userInfo.value.level = info.level
+    const t = localStorage.getItem('token')
+    let info: any = null
+    let res: any = null
 
-    // 获取用户歌单
-    const res: any = await userPlaylistApi(uid.value)
+    if (t) {
+      // 本地系统 API 调用
+      const { getSysAccountInfoApi } = await import('@/api/login')
+      const { sysUserPlaylistApi } = await import('@/api/user')
+      const me: any = await getSysAccountInfoApi()
+      if (me && me.profile) {
+        info = { profile: me.profile, level: me.level }
+      }
+      res = await sysUserPlaylistApi(uid.value)
+    } else {
+      // 获取用户信息 (网易云)
+      info = await userDetailsApi(uid.value)
+      // 获取用户歌单
+      res = await userPlaylistApi(uid.value)
+    }
+
+    if (info && info.profile) {
+      userInfo.value = info.profile
+      userInfo.value.level = info.level
+    }
 
     // 清空历史歌单数据
     createdPlaylist.value = []

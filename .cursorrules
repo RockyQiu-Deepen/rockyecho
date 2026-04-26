@@ -1,0 +1,7 @@
+# Communication Language Rules
+
+From now on, the AI must reply to the user and generate plans using the following format:
+One line of English, followed by one line of its Chinese translation, to ensure the user fully understands.
+
+AI回复和制作计划表时，必须遵循以下格式：
+先写一行英文，紧接着写一行对应的中文翻译，以确保用户完全明白。

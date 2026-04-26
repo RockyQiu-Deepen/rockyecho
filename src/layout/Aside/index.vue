@@ -2,7 +2,10 @@
   <aside class="w-full h-full bg-[--aside-bg-color]">
     <!-- logo -->
      <div class="flex items-center justify-center h-[60px] cursor-pointer logo-hover mx-6">
-       <span class="text-2xl text-center font-black">神秀云音乐</span>
+       <svg class="mr-2" width="36" height="36" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+         <path d="M 36 75 L 36 32 A 13 13 0 1 1 36 55 L 58 80 C 75 95, 92 82, 92 50 A 42 42 0 1 0 50 8 C 65 8, 77 15, 85 25" fill="none" stroke="#e13e3e" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+       </svg>
+       <span class="text-2xl text-center font-black">Rocky Echo</span>
      </div>
     <!-- 菜单组件 -->
     <el-menu :default-active="activeMenu">
@@ -45,16 +48,22 @@ const activeMenu = computed(() => {
 })
 
 function selectMenu(menu: { path: string; name: string }) {
+  const hasCookie = !!localStorage.getItem('cookie')
+  const hasSysToken = !!localStorage.getItem('token')
+  const isLogin = hasCookie || hasSysToken
+
   if (
     (menu.name == 'myMusic' || menu.name == 'dailyRecommend') &&
-    !localStorage.getItem('cookie')
+    !isLogin
   ) {
     ElMessage.warning('该页面需要登录才能访问')
     return
   }
   // 登录用户的个人用户详情页
-  if (menu.name == 'myMusic' && localStorage.getItem('cookie')) {
-    router.push(menu.path + '/' + userStore.userInfo.userId)
+  if (menu.name == 'myMusic') {
+    if (isLogin) {
+      router.push(menu.path + '/' + userStore.userInfo.userId)
+    }
     return
   }
   // 其他跳转

@@ -1,17 +1,17 @@
 <template>
   <div class="toLogin">
     <!-- 未登录时展示 -->
-    <div v-if="!cookie" class="clickLogin">
+    <div v-if="!isLogin" class="clickLogin">
       <span @click="loginDialogIsVisible = true">点击登录</span>
     </div>
     <!-- 登录时展示 -->
-    <div v-if="cookie" class="userInfo" @click="toUserDetails">
+    <div v-if="isLogin" class="userInfo" @click="toUserDetails">
       <!-- 用户头像 -->
-      <img :src="accountInfo.avatarUrl" alt="" />
+      <img :src="displayAvatar" alt="" />
       <!-- 用户名称 -->
-      <span>{{ accountInfo.nickname }}</span>
+      <span>{{ displayNickname }}</span>
       <!-- 退出登录 -->
-      <div class="quit" v-if="cookie">
+      <div class="quit" v-if="isLogin">
         <el-button :icon="SwitchButton" circle size="large" @click="quitDialogIsVisible = true" />
       </div>
     </div>
@@ -52,6 +52,11 @@ import Login from '@/components/Login/index.vue'
 
 const userStore = useUserStore()
 
+// 响应式的显示头像和昵称 —— 优先从全局 store 读取（修改资料后实时同步）
+const defaultAvatar = 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'
+const displayAvatar = computed(() => (userStore.userInfo as any).avatarUrl || accountInfo.value.avatarUrl || defaultAvatar)
+const displayNickname = computed(() => (userStore.userInfo as any).nickname || accountInfo.value.nickname)
+
 const loginDialogIsVisible = ref(false)
 const quitDialogIsVisible = ref(false)
 const loginRef = ref(null)
@@ -84,14 +89,31 @@ const cookie = computed(() => {
   return localStorage.getItem('cookie')
 })
 
+const sysToken = computed(() => {
+  return localStorage.getItem('token')
+})
+
+const isLogin = computed(() => {
+  return !!cookie.value || !!sysToken.value
+})
+
 async function getAccountInfo() {
-  // 没有cookie就不获取
-  if (!localStorage.getItem('cookie')) {
+  if (!isLogin.value) {
     return
   }
-  const res: any = await getAccountInfoApi()
-  if (res.profile === null) {
-    await logoutApi()
+  let res: any = null
+  
+  if (sysToken.value) {
+    // 优先使用本地 Token 获取系统用户信息
+    const { getSysAccountInfoApi } = await import('@/api/login')
+    res = await getSysAccountInfoApi()
+  } else {
+    // 网易云 API
+    res = await getAccountInfoApi()
+  }
+
+  if (!res || res.profile === null || res.code !== 200) {
+    await logoutApi().catch(() => {})
     localStorage.removeItem('cookie')
     localStorage.removeItem('token')
     ElMessage.warning('登录异常,已退出登录！')

@@ -31,3 +31,35 @@ export const userFollowedsApi = (id: number | string | string[]) => {
     method: 'GET',
   })
 }
+
+// ==== 系统 API ====
+// 获取系统用户歌单
+export const sysUserPlaylistApi = (uid?: number | string | string[]) => {
+  let u = `sys-api/music/playlists/`
+  if (uid) u += `?uid=${uid}`
+  return request({
+    baseURL: '/',
+    url: u,
+    method: 'GET',
+  })
+}
+
+// 修改系统详细资料
+export const sysProfileUpdateApi = (data: any) => {
+  return request({
+    baseURL: '/',
+    url: `sys-api/users/me/update/`,
+    method: 'PATCH',
+    data,
+  })
+}
+
+// 创建系统用户歌单
+export const sysCreatePlaylistApi = (data: {name: string, description?: string}) => {
+  return request({
+    baseURL: '/',
+    url: `sys-api/music/playlists/`,
+    method: 'POST',
+    data,
+  })
+}

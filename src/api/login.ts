@@ -79,3 +79,33 @@ export const getAccountInfoApi = () => {
     method: 'GET',
   })
 }
+
+// 获取系统账号信息(利用 JWT token)
+export const getSysAccountInfoApi = () => {
+  return request({
+    baseURL: '/', // 强行覆盖全局的 /api 避免被网易云代理拦截
+    url: `sys-api/users/me/`,
+    method: 'GET',
+  })
+}
+
+// 系统数据库账号体系登录
+export const sysLoginApi = (data: any) => {
+  return request({
+    baseURL: '/',
+    url: `sys-api/users/login/`,
+    method: 'POST',
+    data
+  })
+}
+
+// 系统数据库账号注册
+export const sysRegisterApi = (data: any) => {
+  return request({
+    baseURL: '/',
+    url: `sys-api/users/register/`,
+    method: 'POST',
+    data
+  })
+}
+

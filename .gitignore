@@ -32,3 +32,11 @@ coverage
 .env
 .env.local
 .env.*.local
+
+# Python/Django
+server/venv/
+server/db.sqlite3
+server/media/
+__pycache__/
+*.pyc
+.agent/
