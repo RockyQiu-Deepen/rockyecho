@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { mvDetailsApi, mvUrlApi, reletedMvApi } from '@/api/mv'
+import { mvDetailsApi, mvUrlApi, reletedMvApi, sysMvDetailsApi } from '@/api/mv'
 import CComments from '@/components/common/CComments.vue'
 import CReletedMV from './components/ReletedMV.vue'
 // 引入封装的video.js组件
@@ -58,6 +58,7 @@ const route = useRoute()
 const router = useRouter()
 
 const id = computed(() => route.params.id)
+const songId = computed(() => route.query.songId)
 const isLoading = ref(true)
 
 // 视频详细信息
@@ -81,6 +82,14 @@ const reletedMV = ref<any>([])
 
 async function getData() {
   isLoading.value = true
+  if (localStorage.getItem('token') || songId.value) {
+    const res: any = await sysMvDetailsApi(id.value, { songId: songId.value as string })
+    videoDetails.value = res.video || {}
+    reletedMV.value = res.related || []
+    sources.value = res.sources || []
+    isLoading.value = false
+    return
+  }
   const [details, reletedRes, urlRes1080, urlRes720, urlRes480]: any = await Promise.all([
     mvDetailsApi(id.value),
     reletedMvApi(id.value),
@@ -98,7 +107,6 @@ async function getData() {
     { definition: '720P', url: urlRes720.data.url },
     { definition: '480P', url: urlRes480.data.url }
   ]
-  console.log(sources.value)
   isLoading.value = false
 }
 

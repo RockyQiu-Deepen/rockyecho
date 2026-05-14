@@ -6,14 +6,14 @@ const router = createRouter({
     //重定向：在项目运行的时候，立马定向到发现音乐页面
     {
       path: '/',
-      redirect: '/discover/recommend',
+      redirect: '/discover/rank',
     },
     // 发现页
     {
       path: '/discover',
       name: 'discovery',
       component: Discover,
-      redirect: '/discover/recommend',
+      redirect: '/discover/rank',
       children: [
         {
           path: '/discover/recommend',
@@ -111,6 +111,18 @@ const router = createRouter({
       component: () => import('@/pages/DailyRecommend/index.vue'),
       name: 'dailyRecommend',
     },
+    // 本地系统音乐库
+    {
+      path: '/systemMusic',
+      component: () => import('@/pages/SystemMusic/index.vue'),
+      name: 'systemMusic',
+    },
+    // 本地系统管理端
+    {
+      path: '/systemAdmin',
+      component: () => import('@/pages/SystemAdmin/index.vue'),
+      name: 'systemAdmin',
+    },
     // 用户详情页
     {
       path: '/userDetails/:id',
@@ -130,6 +142,28 @@ const router = createRouter({
       name: 'followeds',
     },
   ],
+})
+
+router.beforeEach((to, _from, next) => {
+  const token = localStorage.getItem('token')
+  const loginRole = localStorage.getItem('loginRole')
+  const isAdminRoute = to.name === 'systemAdmin'
+
+  if (!token && loginRole) {
+    localStorage.removeItem('loginRole')
+  }
+
+  if (token && loginRole === 'admin' && !isAdminRoute) {
+    next({ name: 'systemAdmin' })
+    return
+  }
+
+  if (isAdminRoute && (!token || loginRole !== 'admin')) {
+    next('/discover/rank')
+    return
+  }
+
+  next()
 })
 
 export default router

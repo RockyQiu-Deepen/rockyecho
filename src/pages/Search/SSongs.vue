@@ -17,7 +17,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import CSonglist from '@/components/common/CSonglist.vue'
-import { searchApi } from '@/api/search'
+import { searchApi, sysSearchSongsApi } from '@/api/search'
 import CPagination from '@/components/common/CPagination.vue'
 const route = useRoute()
 
@@ -37,7 +37,11 @@ const songlist = ref()
 
 async function getSearchSongs() {
   isLoading.value = true
-  const res: any = await searchApi(keywords.value, 1, (pageInfo.curPage - 1) * 30)
+  const hasSysToken = !!localStorage.getItem('token')
+  const hasNeteaseCookie = !!localStorage.getItem('cookie')
+  const res: any = hasSysToken && !hasNeteaseCookie
+    ? await sysSearchSongsApi(keywords.value, (pageInfo.curPage - 1) * 30)
+    : await searchApi(keywords.value, 1, (pageInfo.curPage - 1) * 30)
   // 更新歌曲数量
   pageInfo.total = res.result.songCount
   // 更新歌曲

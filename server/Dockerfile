@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y \
 # Install python dependencies
 # In a real project we would use a requirements.txt, but here we just install what we used.
 RUN pip install --upgrade pip
-RUN pip install django djangorestframework psycopg2-binary
+RUN pip install django djangorestframework djangorestframework-simplejwt psycopg2-binary miniaudio
 # Note: psycopg2 is used for Postgres
 
 COPY . /app/

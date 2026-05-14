@@ -34,3 +34,25 @@ export const reletedMvApi = (id: number | string | string[]) => {
     method: 'get',
   })
 }
+
+// ==== 本地系统 MV API ====
+export const sysRecommendedMvApi = (params: { cat?: string; offset?: number; limit?: number } = {}) => {
+  return request({
+    baseURL: '/',
+    url: 'sys-api/music/mvs/recommended/',
+    method: 'GET',
+    params,
+  })
+}
+
+export const sysMvDetailsApi = (
+  id: number | string | string[],
+  params: { songId?: number | string | string[] } = {},
+) => {
+  return request({
+    baseURL: '/',
+    url: `sys-api/music/mvs/${id}/`,
+    method: 'GET',
+    params,
+  })
+}

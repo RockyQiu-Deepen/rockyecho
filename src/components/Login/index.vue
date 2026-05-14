@@ -1,44 +1,17 @@
 <template>
   <div class="login">
     <el-tabs v-model="activeTab" class="loginTabs" stretch>
-      <el-tab-pane label="网易云扫码登录" name="netease">
-        <!-- 二维码扫码登录 -->
-        <div class="QRCodeLogin">
-          <div class="title">扫码登录</div>
-
-          <!-- 扫码图片部分 -->
-          <div class="scanfArea" v-show="QRCodeStateCode === 0 ||
-            QRCodeStateCode === 800 ||
-            QRCodeStateCode === 801
-            ">
-            <!-- 提示图片 -->
-            <div class="hintImg">
-              <img src="./img/hint.png" alt="" />
-            </div>
-            <!-- 二维码 -->
-            <div class="QRCode">
-              <img :src="QRCodeBase" alt="" />
-              <!-- 提示内容 -->
-              <p class="hint">使用网易云音乐App扫码登录</p>
-            </div>
-          </div>
-
-          <!-- 二维码失效刷新 -->
-          <div class="QRCodeInvalid" v-show="QRCodeStateCode === 800">
-            <el-button type="danger" size="small" @click="updateQRCode">刷新二维码</el-button>
-          </div>
-
-          <!-- 扫码确认待确认 -->
-          <div class="waitConfirm">
-            <img src="./img/waitConfirm.png" v-show="QRCodeStateCode === 802" alt="" />
-          </div>
-        </div>
-      </el-tab-pane>
-
       <el-tab-pane label="系统用户登录" name="system">
         <div class="sysLoginArea">
           <div class="title">{{ isRegisterMode ? '注册新账号' : '账号密码登录' }}</div>
           <el-form :model="sysLoginForm" class="sysLoginForm" @keyup.enter="isRegisterMode ? handleSysRegister() : handleSysLogin()">
+            <el-form-item v-if="!isRegisterMode">
+              <el-segmented
+                v-model="loginRole"
+                :options="loginRoleOptions"
+                class="roleSwitch"
+              />
+            </el-form-item>
             <el-form-item>
               <el-input v-model="sysLoginForm.username" placeholder="请输入用户名" clearable></el-input>
             </el-form-item>
@@ -52,7 +25,7 @@
               <el-input v-model="sysLoginForm.confirmPassword" type="password" placeholder="请确认密码" show-password clearable></el-input>
             </el-form-item>
             <el-button type="primary" class="sysLoginBtn" @click="isRegisterMode ? handleSysRegister() : handleSysLogin()">
-              {{ isRegisterMode ? '立即注册' : '登录本系统' }}
+              {{ isRegisterMode ? '立即注册' : loginRole === 'admin' ? '进入管理端' : '进入用户端' }}
             </el-button>
           </el-form>
           
@@ -68,16 +41,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import {
-  getQRCodeKeyApi, getQRCodeBaseApi, checkQRCodeStateApi,
-  sysLoginApi, sysRegisterApi
-} from '@/api/login'
+import { getSysAccountInfoApi, sysLoginApi, sysRegisterApi } from '@/api/login'
 import { useRouter } from 'vue-router';
 const router = useRouter()
 
-const activeTab = ref('netease')
+const activeTab = ref('system')
+const loginRole = ref<'user' | 'admin'>('user')
+const loginRoleOptions = [
+  { label: '用户登录', value: 'user' },
+  { label: '管理员登录', value: 'admin' },
+]
 const isRegisterMode = ref(false)
 const sysLoginForm = ref({ username: '', password: '', email: '', confirmPassword: '' })
 
@@ -128,8 +103,18 @@ async function handleSysLogin() {
     const res: any = await sysLoginApi(sysLoginForm.value)
     if (res && res.access) {
       localStorage.setItem('token', res.access)
-      ElMessage.success('系统账户登录成功')
+      const account: any = await getSysAccountInfoApi()
+      const isStaff = Boolean(account?.profile?.is_staff)
+      if (loginRole.value === 'admin' && !isStaff) {
+        localStorage.removeItem('token')
+        localStorage.removeItem('loginRole')
+        ElMessage.error('当前账号不是管理员，无法进入管理端')
+        return
+      }
+      localStorage.setItem('loginRole', loginRole.value)
+      ElMessage.success(loginRole.value === 'admin' ? '管理员登录成功' : '用户登录成功')
       props.closeDialog()
+      await router.push(loginRole.value === 'admin' ? '/systemAdmin' : '/discover/rank')
       router.go(0)
     } else {
       ElMessage.error('登录失败: 请检查账号密码')
@@ -153,96 +138,11 @@ const props = defineProps({
 
 watch(() => props.loginDialogIsVisible, () => {
   if (!props.loginDialogIsVisible) {
-    clearCheckTimer()
-  } else {
-    toQRCodeLogin()
+    sysLoginForm.value.password = ''
+    sysLoginForm.value.confirmPassword = ''
+    loginRole.value = 'user'
   }
 })
-
-
-// 二维码的Base64值
-const QRCodeBase = ref('')
-// 二维码的状态值
-const QRCodeState = ref({})
-// 二维码的状态码
-const QRCodeStateCode = ref(0)
-// 监测二维码状态的定时器
-let checkTimer: number | undefined = undefined
-// 清除监测二维码状态的定时器
-function clearCheckTimer() {
-  if (checkTimer) {
-    clearInterval(checkTimer)
-    checkTimer = undefined
-  }
-}
-
-//二维码登录
-async function toQRCodeLogin() {
-  // 先生成二维码key值
-  const key = await getQRCodeKey()
-  // 通过key获取二维码的 base64 编码
-  await getQRCodeBase(key)
-  // 防抖,如果定时器存在，则先清除定时器
-  if (checkTimer) {
-    clearCheckTimer()
-  }
-  // 开启定时器，定时检测二维码的扫描状态
-  checkTimer = setInterval(async () => {
-    await checkQRCodeState(key)
-  }, 1200)
-}
-
-onMounted(async () => {
-  toQRCodeLogin()
-})
-
-
-// 获取二维码key值
-async function getQRCodeKey() {
-  const res = await getQRCodeKeyApi()
-  return res.data.unikey
-}
-
-// 生成二维码Base值
-async function getQRCodeBase(key: string) {
-  // 每次重新获取二维码时，将二维码的状态值重置
-  QRCodeState.value = {}
-  QRCodeStateCode.value = 0
-  // 通过key获取二维码的 base64 编码
-  const res = await getQRCodeBaseApi(key)
-  QRCodeBase.value = res.data.qrimg
-}
-
-//检测二维码状态是否过期
-async function checkQRCodeState(key: string) {
-  const res: any = await checkQRCodeStateApi(key)
-  // 如果状态码改变了
-  if (res.code !== QRCodeStateCode.value) {
-    console.log(res)
-    if (res.code === 800) {
-      clearInterval(checkTimer)
-      ElMessage.warning('二维码已过期')
-    } else if (res.code === 802) {
-      ElMessage.success('扫码成功，请确认是否登录')
-    } else if (res.code === 803) {
-      clearInterval(checkTimer)
-      // 将获取到的 cookie 保存在 localStorage 中
-      localStorage.setItem('cookie', res.cookie)
-      ElMessage.success('登录成功')
-      props.closeDialog()
-      // 刷新页面
-      router.go(0)
-    }
-    // 储存新的状态码状态码和状态值
-    QRCodeStateCode.value = res.code
-    QRCodeState.value = res
-  }
-}
-
-// 刷新二维码
-function updateQRCode() {
-  toQRCodeLogin().then(() => ElMessage.success('刷新成功！'))
-}
 
 </script>
 
@@ -269,6 +169,10 @@ function updateQRCode() {
 
     .sysLoginForm {
       width: 250px;
+
+      .roleSwitch {
+        width: 100%;
+      }
       
       .sysLoginBtn {
         width: 100%;

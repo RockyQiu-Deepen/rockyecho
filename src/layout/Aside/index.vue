@@ -16,7 +16,8 @@
         @click="selectMenu(menu)"
       >
         <!-- 图标 -->
-        <i class="iconfont" v-html="menu.icon"></i>
+        <span v-if="menu.iconSvg" class="menu-svg-icon" v-html="menu.iconSvg"></span>
+        <i v-else class="iconfont" v-html="menu.icon"></i>
         <!-- 菜单文字 -->
         <span>{{ menu.label }}</span>
       </el-menu-item>
@@ -33,30 +34,68 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-const menus = [
-  { name: 'discover', label: '发现', icon: '&#xe609;', path: '/discover/recommend' },
-  { name: 'video', label: '视频', icon: '&#xe9f0;', path: '/video' },
-  { name: 'dailyRecommend', label: '每日推荐', icon: '&#xe608;', path: '/dailyRecommend' },
-  { name: 'myMusic', label: '我的', icon: '&#xe601;', path: '/userDetails' },
-]
+type MenuItem = {
+  name: string
+  label: string
+  icon: string
+  iconSvg?: string
+  path: string
+}
+
+const adminIcon = `
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+    <path d="M8 9h8"></path>
+    <path d="M8 13h3"></path>
+    <path d="M14 13h2"></path>
+    <path d="M8 17h8"></path>
+  </svg>
+`
+
+const menus = computed(() => {
+  const hasSysToken = !!localStorage.getItem('token')
+  const isAdminMode = hasSysToken && localStorage.getItem('loginRole') === 'admin'
+  if (isAdminMode) {
+    return [
+      { name: 'systemAdmin', label: '管理端', icon: '', iconSvg: adminIcon, path: '/systemAdmin' },
+    ]
+  }
+  const baseMenus: MenuItem[] = [
+    { name: 'discover', label: '发现', icon: '&#xe609;', path: '/discover/rank' },
+    { name: 'video', label: '视频', icon: '&#xe9f0;', path: '/video' },
+    { name: 'dailyRecommend', label: '个性推荐', icon: '&#xe608;', path: '/dailyRecommend' },
+    { name: 'myMusic', label: '我的', icon: '&#xe601;', path: '/userDetails' },
+  ]
+  return baseMenus
+})
 
 // 动态计算当前激活的菜单
 const activeMenu = computed(() => {
-  if (route.path.startsWith('/discover')) return '/discover/recommend'
+  if (route.path.startsWith('/discover')) return '/discover/rank'
   if (route.path.startsWith(`/userDetails/${userStore.userInfo.userId}`)) return '/userDetails'
+  if (route.path.startsWith('/systemAdmin')) return '/systemAdmin'
   return route.path // 直接返回当前路由路径
 })
 
 function selectMenu(menu: { path: string; name: string }) {
   const hasCookie = !!localStorage.getItem('cookie')
   const hasSysToken = !!localStorage.getItem('token')
+  const isAdminMode = hasSysToken && localStorage.getItem('loginRole') === 'admin'
   const isLogin = hasCookie || hasSysToken
 
+  if (isAdminMode && menu.name !== 'systemAdmin') {
+    router.push('/systemAdmin')
+    return
+  }
   if (
     (menu.name == 'myMusic' || menu.name == 'dailyRecommend') &&
     !isLogin
   ) {
     ElMessage.warning('该页面需要登录才能访问')
+    return
+  }
+  if (menu.name == 'systemAdmin' && !isAdminMode) {
+    ElMessage.warning('需要管理员权限')
     return
   }
   // 登录用户的个人用户详情页
@@ -116,9 +155,29 @@ function selectMenu(menu: { path: string; name: string }) {
     color: #333;
     transition: background 0.2s ease;
 
-    i {
+    i,
+    .menu-svg-icon {
       margin-right: 12px;
+      width: 18px;
+      height: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    i {
       font-size: 18px;
+    }
+
+    .menu-svg-icon svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     span {

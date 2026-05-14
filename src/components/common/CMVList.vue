@@ -5,7 +5,7 @@
       v-for="video in videoData"
       :key="video.id"
       class="relative cursor-pointer font-black overflow-hidden transition-transform duration-300 hover:scale-105"
-      @click="toVideoDetails(video.id)"
+      @click="toVideoDetails(video)"
     >
       <!-- 播放量 -->
       <div v-if="video.playCount" class="absolute top-2 right-2 text-white text-md font-black z-10">
@@ -33,10 +33,11 @@ import { optimizeImageUrl } from '@/utils/img'
 const router = useRouter()
 const { videoData } = defineProps(['videoData'])
 
-function toVideoDetails(id: number) {
+function toVideoDetails(video: any) {
   router.push({
     name: 'videoDetails',
-    params: { id }
+    params: { id: video.id },
+    query: video.songId ? { songId: video.songId } : {},
   })
 }
 </script>

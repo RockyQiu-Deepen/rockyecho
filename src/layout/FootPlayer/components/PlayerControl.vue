@@ -10,8 +10,8 @@
         <i class="iconfont icon-danquxunhuan" v-if="loopMode == 'cycle'"></i>
       </div>
       <!-- 收藏 -->
-      <div class="love">
-        <i class="iconfont icon-shoucang"></i>
+      <div class="love" @click="toggleSystemLike">
+        <i :class="['iconfont', 'icon-shoucang', { liked: store.curSongInfo.liked }]"></i>
       </div>
       <!-- 上一首 -->
       <div class="prev" @click="prevSong">
@@ -23,7 +23,7 @@
         <i v-else class="iconfont icon-zanting"></i>
       </div>
       <!-- 下一首 -->
-      <div class="next" @click="nextSong">
+      <div class="next" @click="nextSong()">
         <i class="iconfont icon-xiayigexiayishou"></i>
       </div>
       <!-- 音量控制 -->
@@ -44,13 +44,21 @@
       <div class="endTime">{{ endTime }}</div>
     </div>
     <!-- 播放音乐的核心组件 autoplay-->
-    <audio ref="audioPlayer" :src="store.curSongUrl" @timeupdate="timeupdate" :autoplay="store.isPlaying"></audio>
+    <audio
+      ref="audioPlayer"
+      :src="store.curSongUrl"
+      @canplaythrough="handleCanPlayThrough"
+      @timeupdate="timeupdate"
+      @ended="handleEnded"
+      :autoplay="store.isPlaying"
+    ></audio>
   </div>
 </template>
 
 
 <script setup lang="ts">
 import { usePlayerStore } from '@/stores/player'
+import { sysRecordBehaviorApi, sysToggleLikeSongApi } from '@/api/song'
 import { msToMinSeconed } from '@/utils/time'
 import { ElMessage } from 'element-plus'
 import { computed, ref, watch } from 'vue'
@@ -62,6 +70,8 @@ const store = usePlayerStore()
 const audioPlayer = ref()
 // 循环模式 loop random cycle
 const loopMode = ref('loop')
+const completedSongId = ref<number | string | null>(null)
+const startedSongId = ref<number | string | null>(null)
 
 
 // 当前时间 字符串
@@ -119,8 +129,39 @@ function changeDuration(val: number) {
   }
 }
 
+async function recordSystemBehavior(behavior_type: 'play' | 'complete' | 'skip' | 'like' | 'unlike') {
+  if (!localStorage.getItem('token') || !store.isSystemSong(store.curSongInfo) || !store.curSongInfo.id) return
+  await sysRecordBehaviorApi({
+    song: store.curSongInfo.id,
+    behavior_type,
+    progress_ms: Math.floor(store.curDuration),
+    duration_ms: store.curSongInfo.dt || 0,
+  }).catch(() => {})
+}
+
+async function handleCanPlayThrough() {
+  if (startedSongId.value === store.curSongInfo.id) return
+  startedSongId.value = store.curSongInfo.id
+  await recordSystemBehavior('play')
+}
+
+async function toggleSystemLike() {
+  if (!store.curSongInfo.id) {
+    ElMessage.warning('当前无音乐播放')
+    return
+  }
+  if (!localStorage.getItem('token')) {
+    ElMessage.warning('请先登录本系统账号')
+    return
+  }
+  const res: any = await sysToggleLikeSongApi(store.curSongInfo.id)
+  store.syncSongLiked(store.curSongInfo.id, res.liked)
+  ElMessage.success(res.liked ? '已加入我喜欢的音乐' : '已取消红心')
+}
+
 // 上一首
 function prevSong() {
+  recordSystemBehavior('skip')
   // 顺序循环和单曲循环都是单位1
   if (loopMode.value == 'loop' || loopMode.value == 'cycle') {
     // 如果是第一首的上一首就是最后一首
@@ -132,7 +173,8 @@ function prevSong() {
 }
 
 // 下一首
-function nextSong() {
+function nextSong(recordSkip = true) {
+  if (recordSkip) recordSystemBehavior('skip')
   if (loopMode.value == 'loop' || loopMode.value == 'cycle') {
     // 如果是最后一首的下一首就是第一首
     store.index = store.index == store.playlist.length - 1 ? 0 : store.index + 1
@@ -149,6 +191,8 @@ watch(
     if (val != oldVal) {
       store.curDuration = 0
       store.isPlaying = true
+      completedSongId.value = null
+      startedSongId.value = null
     }
   },
 )
@@ -197,14 +241,21 @@ function timeupdate(e: any) {
 
   // 当歌曲播放完毕后，并根据歌曲的循环方式进行操作
   if (e.target.ended && curTime.value == endTime.value) {
-    store.isPlaying = false
-    if (loopMode.value == 'cycle') {
-      // 单曲循环自动下一首还是本首
-      e.target.currentTime = 0
-      store.curDuration = 0
-    } else {
-      nextSong()
-    }
+    handleEnded(e)
+  }
+}
+
+async function handleEnded(e: any) {
+  if (completedSongId.value !== store.curSongInfo.id) {
+    completedSongId.value = store.curSongInfo.id
+    await recordSystemBehavior('complete')
+  }
+  store.isPlaying = false
+  if (loopMode.value == 'cycle') {
+    e.target.currentTime = 0
+    store.curDuration = 0
+  } else {
+    nextSong(false)
   }
 }
 
@@ -230,6 +281,20 @@ function timeupdate(e: any) {
 
       i {
         font-size: 20px;
+      }
+    }
+
+    .love i {
+      color: #909399;
+      transition: color 0.2s ease, transform 0.2s ease;
+
+      &.liked {
+        color: #ec4141;
+      }
+
+      &:hover {
+        color: #ec4141;
+        transform: scale(1.12);
       }
     }
 

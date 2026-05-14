@@ -47,3 +47,16 @@ export const singerUnsubscribeApi = (id: number | string | string[]) => {
     method: 'GET',
   })
 }
+
+// 本地系统歌手详情，后端从网易云数据源拉取并镜像热门歌曲
+export const sysSingerDetailsApi = (
+  id: number | string | string[],
+  params: { mvOffset?: number; mvLimit?: number } = {},
+) => {
+  return request({
+    baseURL: '/',
+    url: `sys-api/music/discovery/artists/${id}/`,
+    method: 'GET',
+    params,
+  })
+}

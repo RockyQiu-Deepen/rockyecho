@@ -21,12 +21,14 @@ export const useUserStore = defineStore('user', () => {
     if (t) {
       // 本地系统 API 调用
       const { getSysAccountInfoApi } = await import('@/api/login')
-      const { sysUserPlaylistApi } = await import('@/api/user')
+      const { sysFavoritePlaylistsApi, sysUserPlaylistApi } = await import('@/api/user')
       const me: any = await getSysAccountInfoApi()
       if (me && me.profile) {
         info = { profile: me.profile, level: me.level }
       }
       res = await sysUserPlaylistApi(uid.value)
+      const favoriteRes: any = await sysFavoritePlaylistsApi().catch(() => ({ playlist: [] }))
+      res.playlist = [...(res.playlist || []), ...(favoriteRes.playlist || [])]
     } else {
       // 获取用户信息 (网易云)
       info = await userDetailsApi(uid.value)

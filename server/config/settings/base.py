@@ -115,3 +115,6 @@ SIMPLE_JWT = {
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / "media"
+
+# 网易云 API 仅作为外部内容数据源，不参与本系统登录。
+NETEASE_API_BASE = "http://117.72.189.56:3001"

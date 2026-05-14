@@ -89,7 +89,7 @@
         {{ isMe ? '我创建的歌单' : userInfo.nickname + '创建的歌单' }}({{ createdPlaylist.length }})
         <el-button v-if="isMe" size="small" circle icon="Plus" @click="isCreatePlaylistDialogVisible = true" style="margin-left: 1rem;" title="创建新歌单"></el-button>
       </div>
-      <CPlaylist v-if="createdPlaylist.length" :playlists="createdPlaylist" />
+      <CPlaylist v-if="createdPlaylist.length" :playlists="createdPlaylist" :editable="isMe" @edit="openEditPlaylist" />
       <div v-else-if="isMe" style="padding: 2rem; text-align: center; color: #999;">
         暂无歌单，点击上方按钮创建一个吧
       </div>
@@ -99,6 +99,12 @@
         {{ userInfo.nickname }}收藏的系统歌单({{ subscribedPlaylist.length }})
       </div>
       <CPlaylist :playlists="subscribedPlaylist" />
+    </div>
+    <div class="recommendPlaylist" v-if="isSysUser && isMe && recommendedPlaylist.length">
+      <div class="title">
+        最近听歌歌单
+      </div>
+      <CPlaylist :playlists="recommendedPlaylist" />
     </div>
 
     <!-- ================= 弹窗组件 (仅系统用户有效) ================= -->
@@ -130,11 +136,68 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="isCreatePlaylistDialogVisible" title="新建系统歌单" width="400px" append-to-body>
-      <el-input v-model="newPlaylistName" placeholder="为新歌单起个名字吧..." />
+    <el-dialog v-model="isCreatePlaylistDialogVisible" title="新建系统歌单" width="460px" append-to-body>
+      <el-form :model="playlistForm" label-width="78px">
+        <el-form-item label="歌单名">
+          <el-input v-model="playlistForm.name" placeholder="为新歌单起个名字吧..." />
+        </el-form-item>
+        <el-form-item label="简介">
+          <el-input v-model="playlistForm.description" type="textarea" :rows="3" placeholder="写一点这张歌单的心情或主题" />
+        </el-form-item>
+        <el-form-item label="封面">
+          <div class="playlist-cover-editor">
+            <el-upload
+              class="playlist-cover-uploader"
+              action="/sys-api/music/playlists/cover/upload/"
+              :headers="uploadHeaders"
+              :show-file-list="false"
+              :on-success="handleCreateCoverSuccess"
+              accept="image/*"
+            >
+              <img v-if="playlistForm.coverImgUrl" :src="playlistForm.coverImgUrl" class="playlist-cover-img" />
+              <el-icon v-else class="playlist-cover-icon"><Plus /></el-icon>
+            </el-upload>
+            <el-input v-model="playlistForm.coverImgUrl" placeholder="也可以粘贴图片 URL；留空则默认取第一首歌封面" />
+          </div>
+        </el-form-item>
+      </el-form>
       <template #footer>
-        <el-button @click="isCreatePlaylistDialogVisible = false">取消</el-button>
+        <el-button @click="closeCreatePlaylistDialog">取消</el-button>
         <el-button type="primary" @click="submitCreatePlaylist">创建</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="isEditPlaylistDialogVisible" title="编辑歌单" width="460px" append-to-body>
+      <el-form :model="editPlaylistForm" label-width="78px">
+        <el-form-item label="歌单名">
+          <el-input v-model="editPlaylistForm.name" placeholder="歌单名称" />
+        </el-form-item>
+        <el-form-item label="简介">
+          <el-input v-model="editPlaylistForm.description" type="textarea" :rows="3" placeholder="设置歌单简介" />
+        </el-form-item>
+        <el-form-item label="封面">
+          <div class="playlist-cover-editor">
+            <el-upload
+              class="playlist-cover-uploader"
+              action="/sys-api/music/playlists/cover/upload/"
+              :headers="uploadHeaders"
+              :show-file-list="false"
+              :on-success="handleEditCoverSuccess"
+              accept="image/*"
+            >
+              <img v-if="editPlaylistForm.coverImgUrl" :src="editPlaylistForm.coverImgUrl" class="playlist-cover-img" />
+              <el-icon v-else class="playlist-cover-icon"><Plus /></el-icon>
+            </el-upload>
+            <div class="cover-inputs">
+              <el-input v-model="editPlaylistForm.coverImgUrl" placeholder="粘贴图片 URL；清空后默认取第一首歌封面" />
+              <el-button plain @click="editPlaylistForm.coverImgUrl = ''">使用默认封面</el-button>
+            </div>
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="isEditPlaylistDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitEditPlaylist">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -143,7 +206,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router'
-import { userDetailsApi, userPlaylistApi, sysProfileUpdateApi, sysCreatePlaylistApi, sysUserPlaylistApi } from '@/api/user'
+import { userDetailsApi, userPlaylistApi, sysProfileUpdateApi, sysCreatePlaylistApi, sysUserPlaylistApi, sysFavoritePlaylistsApi, sysUpdatePlaylistApi } from '@/api/user'
+import { sysPersonalizedPlaylistsApi } from '@/api/discovery'
 import { getSysAccountInfoApi } from '@/api/login'
 import CPlaylist from '@/components/common/CPlaylist.vue'
 import { useUserStore } from '@/stores/user'
@@ -175,12 +239,15 @@ const userInfo = ref<any>({
 })
 const createdPlaylist = ref<any>([])
 const subscribedPlaylist = ref<any>([])
+const recommendedPlaylist = ref<any[]>([])
 
 const isEditProfileDialogVisible = ref(false)
 const profileForm = ref({ nickname: '', avatarUrl: '', signature: '' })
 
 const isCreatePlaylistDialogVisible = ref(false)
-const newPlaylistName = ref('')
+const playlistForm = ref({ name: '', description: '', coverImgUrl: '' })
+const isEditPlaylistDialogVisible = ref(false)
+const editPlaylistForm = ref({ id: '', name: '', description: '', coverImgUrl: '' })
 
 const uploadHeaders = computed(() => {
   return {
@@ -194,6 +261,24 @@ function handleAvatarSuccess(res: any) {
     ElMessage.success('上传并解析头像成功')
   } else {
     ElMessage.error(res.error || '头像上传失败')
+  }
+}
+
+function handleCreateCoverSuccess(res: any) {
+  if (res.code === 200) {
+    playlistForm.value.coverImgUrl = res.url
+    ElMessage.success('歌单封面上传成功')
+  } else {
+    ElMessage.error(res.message || '歌单封面上传失败')
+  }
+}
+
+function handleEditCoverSuccess(res: any) {
+  if (res.code === 200) {
+    editPlaylistForm.value.coverImgUrl = res.url
+    ElMessage.success('歌单封面上传成功')
+  } else {
+    ElMessage.error(res.message || '歌单封面上传失败')
   }
 }
 
@@ -217,20 +302,55 @@ async function submitProfileUpdate() {
 }
 
 async function submitCreatePlaylist() {
-  if (!newPlaylistName.value) {
+  if (!playlistForm.value.name.trim()) {
     ElMessage.warning('歌单名不能为空')
     return
   }
-  await sysCreatePlaylistApi({ name: newPlaylistName.value })
+  await sysCreatePlaylistApi({
+    name: playlistForm.value.name.trim(),
+    description: playlistForm.value.description,
+    coverImgUrl: playlistForm.value.coverImgUrl,
+  })
   ElMessage.success('创建成功')
+  closeCreatePlaylistDialog()
+  getUserDetails()
+  userStore.getUserData()
+}
+
+function closeCreatePlaylistDialog() {
   isCreatePlaylistDialogVisible.value = false
-  newPlaylistName.value = ''
+  playlistForm.value = { name: '', description: '', coverImgUrl: '' }
+}
+
+function openEditPlaylist(item: any) {
+  editPlaylistForm.value = {
+    id: item.id,
+    name: item.name || '',
+    description: item.description || '',
+    coverImgUrl: item.coverImgUrl || item.picUrl || '',
+  }
+  isEditPlaylistDialogVisible.value = true
+}
+
+async function submitEditPlaylist() {
+  if (!editPlaylistForm.value.name.trim()) {
+    ElMessage.warning('歌单名不能为空')
+    return
+  }
+  await sysUpdatePlaylistApi(editPlaylistForm.value.id, {
+    name: editPlaylistForm.value.name.trim(),
+    description: editPlaylistForm.value.description,
+    coverImgUrl: editPlaylistForm.value.coverImgUrl,
+  })
+  ElMessage.success('歌单已更新')
+  isEditPlaylistDialogVisible.value = false
   getUserDetails()
   userStore.getUserData()
 }
 
 async function getUserDetails() {
   isLoading.value = true
+  recommendedPlaylist.value = []
   if (isSysUser.value) {
     // 系统用户逻辑
     const info: any = await getSysAccountInfoApi()
@@ -238,11 +358,20 @@ async function getUserDetails() {
       userInfo.value = info.profile
       userInfo.value.level = info.level
     }
-    const res: any = await sysUserPlaylistApi(id.value as string)
+    const [res, favoriteRes, recommendRes]: any = await Promise.all([
+      sysUserPlaylistApi(id.value as string),
+      isMe.value ? sysFavoritePlaylistsApi().catch(() => ({ playlist: [] })) : Promise.resolve({ playlist: [] }),
+      isMe.value ? sysPersonalizedPlaylistsApi().catch(() => ({ playlists: [] })) : Promise.resolve({ playlists: [] }),
+    ])
     createdPlaylist.value = []
     subscribedPlaylist.value = []
-    if (res && res.playlist) {
-      res.playlist.forEach((item: any) => {
+    recommendedPlaylist.value = (recommendRes?.playlists || []).map((item: any) => ({
+      ...item,
+      picUrl: item.picUrl || item.coverImgUrl,
+    }))
+    const playlist = [...(res?.playlist || []), ...(favoriteRes?.playlist || [])]
+    if (playlist.length) {
+      playlist.forEach((item: any) => {
         item.picUrl = item.coverImgUrl
         if (!item.subscribed) createdPlaylist.value.push(item)
         else subscribedPlaylist.value.push(item)
@@ -388,7 +517,8 @@ getUserDetails()
   }
 
   .createPlaylist,
-  .subscribedPlaylist {
+  .subscribedPlaylist,
+  .recommendPlaylist {
     margin-bottom: 1rem;
 
     .title {
@@ -426,6 +556,43 @@ getUserDetails()
     height: 100px;
     display: block;
     object-fit: cover;
+  }
+
+  .playlist-cover-editor {
+    width: 100%;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+
+    .cover-inputs {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+  }
+
+  .playlist-cover-uploader .el-upload {
+    width: 96px;
+    height: 96px;
+    border: 1px dashed var(--el-border-color);
+    border-radius: 8px;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .playlist-cover-img {
+    width: 96px;
+    height: 96px;
+    display: block;
+    object-fit: cover;
+  }
+
+  .playlist-cover-icon {
+    width: 96px;
+    height: 96px;
+    font-size: 28px;
+    color: #8c939d;
   }
 }
 </style>

@@ -1,157 +1,121 @@
 <template>
-  <!-- MV主页 -->
   <div class="mv">
-    <!-- MV分类 -->
-    <div class="category">
-      <!-- 地区分类 -->
-      <div class="area">
-        <div class="opts">
-          <div :class="{ opt: true, selected: area.key === condition.area }" v-for="area in category.area"
-            :key="area.key" @click="switchOpt(area.key, 'area')">
-            <span>{{ area.name }}</span>
-          </div>
-        </div>
+    <div class="top">
+      <div>
+        <div class="title">歌曲 MV</div>
       </div>
-      <!-- 版本分类 -->
-      <div class="type">
-        <div class="opts">
-          <div :class="{ opt: true, selected: type.key === condition.type }" v-for="type in category.type"
-            :key="type.key" @click="switchOpt(type.key, 'type')">
-            <span>{{ type.name }}</span>
-          </div>
-        </div>
-      </div>
-      <!-- 热门最新分类 -->
-      <div class="order">
-        <div class="opts">
-          <div :class="{ opt: true, selected: order.key === condition.order }" v-for="(order, i) in category.order"
-            :key="i" @click="switchOpt(order.key, 'order')">
-            <span>{{ order.name }}</span>
-          </div>
-        </div>
-      </div>
+      <el-button plain color="#ed5736" @click="reload">刷新</el-button>
     </div>
-    <!-- MV列表 -->
+
+    <div class="category">
+      <el-button
+        v-for="item in categories"
+        :key="item"
+        :type="condition.cat === item ? 'danger' : 'default'"
+        plain
+        @click="switchCategory(item)"
+      >
+        {{ item }}
+      </el-button>
+    </div>
+
     <CVideoList :video-data="mvData" v-loading="isLoading" />
-    <!-- 是否继续加载 -->
+
     <div class="continueLoading">
-      <el-button color='#ed5736' plain @click="continueLoading">点击查看更多</el-button>
+      <el-button color="#ed5736" plain :disabled="!condition.isMore" @click="continueLoading">
+        {{ condition.isMore ? '点击查看更多' : '暂无更多 MV' }}
+      </el-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { staticMVCategory } from './static/useStaticData'
 import { reactive, ref } from 'vue'
-import { mvApi } from '@/api/mv'
-import { ElMessage } from 'element-plus';
-import CVideoList from '../../components/common/CMVList.vue';
-// 分类数据
-const category = staticMVCategory
+import { sysRecommendedMvApi } from '@/api/mv'
+import CVideoList from '../../components/common/CMVList.vue'
 
 const isLoading = ref(true)
-
-// 查询条件
 const condition = reactive({
-  area: '全部',
-  type: '全部',
-  order: '全部',
-  // 当前加载数据的次数（配合实现懒加载）
+  cat: '华语',
   count: 1,
-  // 每次加载24个
   limit: 24,
-  // 是否还有更多数据
   isMore: false,
 })
+const mvData = ref<any[]>([])
+const categories = ['华语', '流行', '摇滚', '民谣', '电子', '轻音乐', '说唱', '影视原声', 'ACG']
 
-// mv数据
-const mvData = ref(<any>[])
-
-// 获取分类mv数据
 async function getMV() {
   isLoading.value = true
-  const res: any = await mvApi(condition.area, condition.type, condition.order,
-    (condition.count - 1) * condition.limit, condition.limit)
-  mvData.value.push(...res.data)
-  condition.isMore = res.hasMore
-  isLoading.value = false
+  try {
+    const res: any = await sysRecommendedMvApi({
+      cat: condition.cat,
+      offset: (condition.count - 1) * condition.limit,
+      limit: condition.limit,
+    })
+    const videos = res.videos || []
+    mvData.value = condition.count === 1 ? videos : [...mvData.value, ...videos]
+    condition.isMore = !!res.hasMore
+  } finally {
+    isLoading.value = false
+  }
 }
 
-// 切换条件
-function switchOpt(key: any, opt: string) {
-  if (opt == 'area') {
-    condition.area = key
-  } else if (opt == 'type') {
-    condition.type = key
-  } else {
-    condition.order = key
-  }
-  // 清空
-  mvData.value = []
+function reload() {
   condition.count = 1
+  mvData.value = []
   getMV()
 }
 
-// 继续加载
+function switchCategory(cat: string) {
+  condition.cat = cat
+  reload()
+}
+
 function continueLoading() {
-  if (condition.isMore) {
-    condition.count++
-    getMV()
-  } else {
-    ElMessage.warning('暂无更多数据!')
-  }
+  if (!condition.isMore) return
+  condition.count++
+  getMV()
 }
 
 getMV()
 </script>
 
-<style lang="less">
+<style lang="less" scoped>
 .mv {
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 1rem 0 1.25rem;
+
+    .title {
+      font-size: 24px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+  }
+
   .category {
-    margin: 1rem 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 1.25rem;
 
-    .area,
-    .type,
-    .order {
-      display: flex;
-      align-items: flex-start;
-      margin: 1rem 0;
-
-      .opts {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-left: 12px;
-        font-size: 14px;
-
-        .opt {
-          padding: 0.5rem 1rem;
-          border-radius: 0.5rem;
-          cursor: pointer;
-          transition: all 0.3s ease;
-          background: #fff;
-          border: 1px solid #eee;
-
-          &:hover {
-            background: rgba(236, 65, 65, 0.08);
-            border-color: rgba(236, 65, 65, 0.2);
-            transform: translateY(-2px);
-          }
-
-          &.selected {
-            color: #ec4141;
-            background: rgba(236, 65, 65, 0.08);
-            border-color: rgba(236, 65, 65, 0.2);
-          }
-        }
-      }
+    :deep(.el-button) {
+      min-width: 106px;
+      height: 58px;
+      margin-left: 0;
+      font-size: 18px;
+      font-weight: 700;
+      border-radius: 8px;
     }
   }
 
   .continueLoading {
     display: flex;
     justify-content: center;
-    padding: 0.5rem;
+    padding: 1rem;
   }
 }
 </style>

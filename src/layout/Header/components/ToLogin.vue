@@ -12,7 +12,7 @@
       <span>{{ displayNickname }}</span>
       <!-- 退出登录 -->
       <div class="quit" v-if="isLogin">
-        <el-button :icon="SwitchButton" circle size="large" @click="quitDialogIsVisible = true" />
+        <el-button :icon="SwitchButton" circle size="large" @click.stop="quitDialogIsVisible = true" />
       </div>
     </div>
     <!-- 登录页面弹窗 -->
@@ -68,17 +68,16 @@ function closeDialog() {
 
 // 退出登录
 async function toLogout() {
-  const res: any = await logoutApi()
-  console.log(res)
-  if (res.code === 200) {
+  if (cookie.value && !sysToken.value) {
+    await logoutApi().catch(() => {})
+  }
+  if (isLogin.value) {
     ElMessage.success('已退出登录')
-    // 清空cookie token
     localStorage.removeItem('cookie')
     localStorage.removeItem('token')
-    // 关闭弹窗
+    localStorage.removeItem('loginRole')
     quitDialogIsVisible.value = false
   }
-  // 刷新页面
   router.go(0)
 }
 
@@ -99,23 +98,37 @@ const isLogin = computed(() => {
 
 async function getAccountInfo() {
   if (!isLogin.value) {
+    localStorage.removeItem('loginRole')
     return
+  }
+  if (sysToken.value && !localStorage.getItem('loginRole')) {
+    localStorage.setItem('loginRole', 'user')
   }
   let res: any = null
   
-  if (sysToken.value) {
-    // 优先使用本地 Token 获取系统用户信息
-    const { getSysAccountInfoApi } = await import('@/api/login')
-    res = await getSysAccountInfoApi()
-  } else {
-    // 网易云 API
-    res = await getAccountInfoApi()
+  try {
+    if (sysToken.value) {
+      // 优先使用本地 Token 获取系统用户信息
+      const { getSysAccountInfoApi } = await import('@/api/login')
+      res = await getSysAccountInfoApi()
+    } else {
+      // 网易云 API
+      res = await getAccountInfoApi()
+    }
+  } catch (error) {
+    await logoutApi().catch(() => {})
+    localStorage.removeItem('cookie')
+    localStorage.removeItem('token')
+    localStorage.removeItem('loginRole')
+    ElMessage.warning('登录已失效，请重新登录')
+    return
   }
 
   if (!res || res.profile === null || res.code !== 200) {
     await logoutApi().catch(() => {})
     localStorage.removeItem('cookie')
     localStorage.removeItem('token')
+    localStorage.removeItem('loginRole')
     ElMessage.warning('登录异常,已退出登录！')
     return
   }
@@ -125,8 +138,13 @@ async function getAccountInfo() {
 }
 
 function toUserDetails() {
+  if (localStorage.getItem('loginRole') === 'admin') {
+    router.push({ name: 'systemAdmin' })
+    return
+  }
   router.push({
-    name: 'myMusic',
+    name: 'userDetails',
+    params: { id: userStore.userInfo.userId },
   })
 }
 

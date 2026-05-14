@@ -49,7 +49,7 @@
 <script setup lang="ts">
 import { ref, computed, reactive, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { singerDetailsApi, singerHotSongApi, singerAlbumApi, singerMVApi, singerSubscribeApi, singerUnsubscribeApi } from '@/api/singer'
+import { singerDetailsApi, singerHotSongApi, singerAlbumApi, singerMVApi, sysSingerDetailsApi } from '@/api/singer'
 import CSonglist from '@/components/common/CSonglist.vue'
 import CPlaylist from '@/components/common/CPlaylist.vue'
 import CVideoList from '@/components/common/CMVList.vue'
@@ -98,6 +98,18 @@ const condition = reactive({
 async function getData() {
   isLoading.value = true
 
+  if (localStorage.getItem('token')) {
+    const res: any = await sysSingerDetailsApi(id.value)
+    singerInfo.value = res.artist
+    songlist.value = res.songs || []
+    albums.value = res.hotAlbums || []
+    mvlist.value = res.mvs || []
+    condition.isMore = !!res.hasMoreMv
+    subscribed.value = false
+    isLoading.value = false
+    return
+  }
+
   // 使用Promise.all并行获取歌手详情、热门单曲和专辑
   const [details, hotSongs, albumRes]: any = await Promise.all([
     singerDetailsApi(id.value),
@@ -121,6 +133,15 @@ async function getData() {
 
 // 获取歌手MV
 async function getSingerMV() {
+  if (localStorage.getItem('token')) {
+    const res: any = await sysSingerDetailsApi(id.value, {
+      mvOffset: (condition.count - 1) * condition.limit,
+      mvLimit: condition.limit,
+    })
+    mvlist.value.push(...(res.mvs || []))
+    condition.isMore = !!res.hasMoreMv
+    return
+  }
   const mvRes: any = await singerMVApi(id.value, (condition.count - 1) * condition.limit, condition.limit)
   mvRes.mvs.forEach((item: any) => {
     item.cover = item.imgurl
@@ -141,21 +162,7 @@ async function continueLoading() {
 
 // 关注或取消关注歌手
 async function toggleSubscribe() {
-  // 必须登录才能关注或取消关注
-  if (!localStorage.getItem('cookie')) {
-    ElMessage.warning('请先登录!')
-    return
-  }
-  if (subscribed.value) {
-    await singerUnsubscribeApi(id.value)
-    // 不通过网络更新是减少请求次数
-    subscribed.value = false
-    ElMessage.success('取消关注成功, 有延迟')
-  } else {
-    await singerSubscribeApi(id.value)
-    subscribed.value = true
-    ElMessage.success('关注成功, 有延迟')
-  }
+  ElMessage.info('本地歌手关注功能后续接入')
 }
 
 onMounted(() => {

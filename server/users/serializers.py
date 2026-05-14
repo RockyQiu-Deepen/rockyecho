@@ -25,7 +25,7 @@ class UserSerializer(serializers.ModelSerializer):
         fields = (
             'id', 'userId', 'username', 'nickname', 'email', 
             'avatar', 'avatarUrl', 'description', 'signature', 
-            'level', 'eventCount', 'follows', 'followeds', 'created_at'
+            'level', 'eventCount', 'follows', 'followeds', 'is_staff', 'is_active', 'created_at'
         )
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):

@@ -1,6 +1,13 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { songUrlApi, lyricApi } from '@/api/song'
+import {
+  lyricApi,
+  songUrlApi,
+  sysLyricApi,
+  sysNeteaseLyricApi,
+  sysNeteaseSongUrlApi,
+  sysSongUrlApi,
+} from '@/api/song'
 
 export const usePlayerStore = defineStore('player', () => {
   // 播放列表
@@ -8,8 +15,10 @@ export const usePlayerStore = defineStore('player', () => {
   // 当前播放下标
   const index = ref(0)
   // 当前正在播放音乐信息
-  const curSongInfo = ref({
+  const curSongInfo = ref<any>({
     id: 0,
+    externalId: '',
+    source: '',
     name: '暂无歌曲',
     // 专辑
     al: {
@@ -26,6 +35,7 @@ export const usePlayerStore = defineStore('player', () => {
     ],
     // 日期
     dt: 0,
+    liked: false,
   })
   // 当前歌曲的URL
   const curSongUrl = ref('')
@@ -35,6 +45,29 @@ export const usePlayerStore = defineStore('player', () => {
   const curDuration = ref(0)
   const showPlaylist = ref(false)
   const showSongDetails = ref(false)
+
+  const isUuidId = (id: number | string) => {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id))
+  }
+
+  const isSystemSong = (song: any) => {
+    return song?.source === 'system' || isUuidId(song?.id)
+  }
+
+  const isNeteaseExternalSong = (song: any) => {
+    return !isUuidId(song?.id) && /^\d+$/.test(String(song?.id || ''))
+  }
+
+  const syncSongLiked = (songId: number | string, liked: boolean) => {
+    playlist.value.forEach((song: any) => {
+      if (String(song.id) === String(songId)) {
+        song.liked = liked
+      }
+    })
+    if (String(curSongInfo.value.id) === String(songId)) {
+      curSongInfo.value.liked = liked
+    }
+  }
 
   // 格式化歌词方法
   const formatLyric = (lyricStr: string) => {
@@ -70,19 +103,33 @@ export const usePlayerStore = defineStore('player', () => {
   // 更新当前播放歌曲信息
   const updateCurSong = async () => {
     curSongInfo.value = playlist.value[index.value]
+    const systemSong = isSystemSong(curSongInfo.value)
+    const neteaseExternalSong = isNeteaseExternalSong(curSongInfo.value)
+    const useSystemNeteaseSource = Boolean(localStorage.getItem('token')) && neteaseExternalSong
 
     // 获取歌曲播放URL
-    const [songUrlRes, lyricRes]: any = await Promise.all([
-      songUrlApi(curSongInfo.value.id),
-      lyricApi(curSongInfo.value.id),
-    ])
+    const [songUrlRes, lyricRes]: any = await Promise.all(
+      systemSong
+        ? [sysSongUrlApi(curSongInfo.value.id), sysLyricApi(curSongInfo.value.id)]
+        : useSystemNeteaseSource
+          ? [sysNeteaseSongUrlApi(curSongInfo.value.id), sysNeteaseLyricApi(curSongInfo.value.id)]
+          : [songUrlApi(curSongInfo.value.id), lyricApi(curSongInfo.value.id)],
+    )
+
+    const songUrlItem = songUrlRes.data?.[0] || {}
+    if (useSystemNeteaseSource && songUrlItem.id) {
+      curSongInfo.value.id = songUrlItem.id
+      curSongInfo.value.externalId = songUrlItem.externalId || curSongInfo.value.externalId
+      curSongInfo.value.source = songUrlItem.source || 'netease'
+    }
 
     // 设置当前歌曲URL
-    curSongUrl.value = songUrlRes.data[0].url
+    curSongUrl.value = songUrlItem.url || ''
 
     // // 获取并格式化歌词
-    const lyricStr = lyricRes.lrc.lyric
+    const lyricStr = lyricRes.lrc?.lyric || '[00:00.000] 暂无歌词'
     lyric.value = formatLyric(lyricStr)
+
   }
 
   // 3. 暴露状态和方法（组件中可访问）
@@ -96,6 +143,8 @@ export const usePlayerStore = defineStore('player', () => {
     curDuration,
     showPlaylist,
     showSongDetails,
+    isSystemSong,
+    syncSongLiked,
     updateCurSong,
     formatLyric // 若组件不需要调用，可省略暴露
   }

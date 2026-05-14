@@ -21,3 +21,21 @@ export const hotSearchApi = () => {
     method: 'GET',
   })
 }
+
+// 本地系统歌曲搜索，返回结构对齐网易云 cloudsearch 的 result.songs
+export const sysSearchSongsApi = (
+  keywords: string | string[],
+  offset: number,
+  limit: number = 30,
+) => {
+  return request({
+    baseURL: '/',
+    url: 'sys-api/music/songs/',
+    method: 'GET',
+    params: {
+      keywords,
+      offset,
+      limit,
+    },
+  })
+}

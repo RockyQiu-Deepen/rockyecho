@@ -16,19 +16,14 @@ import Tabs from '@/components/Tabs/index.vue'
 
 const tabs = [
   {
-    label: '个性推荐',
-    name: 'recommend',
-    path: '/discover/recommend',
+    label: '热歌榜',
+    name: 'rank',
+    path: '/discover/rank',
   },
   {
     label: '歌单',
     name: 'discoverPlaylist',
     path: '/discover/discoverPlaylist',
-  },
-  {
-    label: '排行榜',
-    name: 'rank',
-    path: '/discover/rank',
   },
   {
     label: '歌手',

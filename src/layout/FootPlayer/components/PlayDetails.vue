@@ -34,8 +34,12 @@
         </div>
       </div>
     </div>
+    <div class="similarSongs" v-if="similarSongs.length">
+      <div class="sectionTitle">相似歌曲</div>
+      <CSonglist :songlist="similarSongs" />
+    </div>
     <!-- 歌曲评论 -->
-    <div class="comment" v-show="store.curSongInfo.id">
+    <div class="comment" v-show="store.curSongInfo.id && !store.isSystemSong(store.curSongInfo)">
       <CComments :type="'song'" :id="store.curSongInfo.id" :key="store.curSongInfo.id" />
     </div>
   </div>
@@ -43,11 +47,14 @@
 
 <script setup lang="ts">
 import { usePlayerStore } from '@/stores/player.ts'
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import CComments from '@/components/common/CComments.vue'
+import CSonglist from '@/components/common/CSonglist.vue'
+import { sysSimilarSongsApi } from '@/api/song'
 import { ArrowDownBold } from '@element-plus/icons-vue'
 
 const store = usePlayerStore()
+const similarSongs = ref<any[]>([])
 
 // 歌词
 const lyric = ref()
@@ -71,6 +78,17 @@ onMounted(() => {
 onUnmounted(() => {
   clearInterval(timer)
 })
+
+watch(
+  () => store.curSongInfo.id,
+  async () => {
+    similarSongs.value = []
+    if (!store.isSystemSong(store.curSongInfo) || !store.curSongInfo.id) return
+    const res: any = await sysSimilarSongsApi(store.curSongInfo.id).catch(() => ({ songs: [] }))
+    similarSongs.value = res.songs || []
+  },
+  { immediate: true },
+)
 </script>
 
 <style lang="less">
@@ -184,6 +202,16 @@ onUnmounted(() => {
 
   .comment {
     padding: 0 1.5rem;
+  }
+
+  .similarSongs {
+    padding: 0 1.5rem 1rem;
+
+    .sectionTitle {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
   }
 }
 </style>

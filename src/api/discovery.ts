@@ -65,3 +65,71 @@ export const dailyStarSongsApi = () => {
     method: 'GET',
   })
 }
+
+// ==== 本地系统发现页 ====
+export const sysDiscoveryPlaylistsApi = (params: { cat?: string; offset?: number; limit?: number } = {}) => {
+  return request({
+    baseURL: '/',
+    url: 'sys-api/music/discovery/playlists/',
+    method: 'GET',
+    params,
+  })
+}
+
+export const sysDiscoverySongsApi = (params: { limit?: number } = {}) => {
+  return request({
+    baseURL: '/',
+    url: 'sys-api/music/discovery/songs/',
+    method: 'GET',
+    params,
+  })
+}
+
+export const sysDiscoveryHotSongsApi = (params: { limit?: number; playlistId?: string } = {}) => {
+  return request({
+    baseURL: '/',
+    url: 'sys-api/music/discovery/hot-songs/',
+    method: 'GET',
+    params,
+  })
+}
+
+export const sysDiscoveryToplistsApi = () => {
+  return request({
+    baseURL: '/',
+    url: 'sys-api/music/discovery/toplists/',
+    method: 'GET',
+  })
+}
+
+export const sysArtistListApi = (params: {
+  keywords?: string
+  area?: number
+  type?: number
+  initial?: string
+  offset?: number
+  limit?: number
+} = {}) => {
+  return request({
+    baseURL: '/',
+    url: 'sys-api/music/discovery/artists/',
+    method: 'GET',
+    params,
+  })
+}
+
+export const sysDailyPlaylistsApi = () => {
+  return request({
+    baseURL: '/',
+    url: 'sys-api/music/recommend/playlists/daily/',
+    method: 'GET',
+  })
+}
+
+export const sysPersonalizedPlaylistsApi = () => {
+  return request({
+    baseURL: '/',
+    url: 'sys-api/music/recommend/playlists/personalized/',
+    method: 'GET',
+  })
+}
